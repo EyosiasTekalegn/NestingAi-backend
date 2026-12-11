@@ -42,6 +42,7 @@ Run `supabase/schema.sql` in the SQL Editor of the Supabase project used by the 
 
 Create a new Render Web Service from this repository and select Docker. Set:
 
+- `FRONTEND_ORIGINS` — comma-separated exact frontend origins, e.g. `https://your-app.vercel.app`. Include localhost only if needed for local development.
 - `SUPABASE_URL` — your Supabase project URL.
 - `SUPABASE_ANON_KEY` — the Supabase publishable/anon key. Never use a service-role key in the browser or this service.
 - `NESTING_ENGINE_REF` — optional Git ref from the existing engine repository (defaults to `main`).
