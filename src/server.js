@@ -54,6 +54,11 @@ async function requireUser(req, res, next) {
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) return res.status(401).json({ error: "Your session is invalid or expired. Sign in again." });
     req.user = data.user;
+    // Forward the verified user's JWT so Supabase RLS evaluates requests as that user.
+    req.supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: 'Bearer ' + token } },
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
     next();
   } catch {
     return res.status(401).json({ error: "Unable to verify your session." });
@@ -133,7 +138,7 @@ app.post("/api/nest", requireUser, async (req, res) => {
       exports.push({ name, contentType: name.toLowerCase().endsWith(".svg") ? "image/svg+xml" : "application/dxf", base64: bytes.toString("base64") });
     }
 
-    const { data: saved, error: saveError } = await supabase
+    const { data: saved, error: saveError } = await req.supabase
       .from("nesting_jobs")
       .insert({
         id: jobId,
@@ -163,7 +168,7 @@ app.post("/api/nest", requireUser, async (req, res) => {
 });
 
 app.get("/api/jobs/:id", requireUser, async (req, res) => {
-  const { data, error } = await supabase
+  const { data, error } = await req.supabase
     .from("nesting_jobs")
     .select("id, status, seconds, seed, repeatable, request, layout, report, created_at")
     .eq("id", req.params.id)
