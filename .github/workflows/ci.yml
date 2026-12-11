@@ -16,3 +16,10 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run check
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend and existing Rust nesting engine
+        run: docker build --tag nesting-ai-backend:test .
