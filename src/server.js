@@ -17,6 +17,8 @@ const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
+// Keep a single expensive server-side nesting job per user on this instance.
+const activeUsers = new Set();
 
 app.disable("x-powered-by");
 app.use(helmet());
@@ -99,10 +101,19 @@ app.post("/api/nest", requireUser, async (req, res) => {
     return res.status(400).json({ error: "seed must be an unsigned 32-bit integer." });
   }
 
+  if (typeof repeatable !== "boolean") {
+    return res.status(400).json({ error: "repeatable must be true or false." });
+  }
+  if (activeUsers.has(req.user.id)) {
+    return res.status(429).json({ error: "A nesting job is already running for your account. Wait for it to finish before starting another." });
+  }
+
+  activeUsers.add(req.user.id);
   const jobId = randomUUID();
-  const workDir = await mkdtemp(path.join(tmpdir(), "nesting-ai-"));
-  const outputDir = path.join(workDir, "output");
+  let workDir;
   try {
+    workDir = await mkdtemp(path.join(tmpdir(), "nesting-ai-"));
+    const outputDir = path.join(workDir, "output");
     await import("node:fs/promises").then(fs => fs.mkdir(outputDir));
     const libraryPath = path.join(workDir, "library.json");
     const requestPath = path.join(workDir, "request.json");
@@ -163,7 +174,8 @@ app.post("/api/nest", requireUser, async (req, res) => {
     const message = error instanceof Error ? error.message : "Unexpected nesting error.";
     return res.status(500).json({ error: message });
   } finally {
-    await rm(workDir, { recursive: true, force: true }).catch(() => {});
+    if (workDir) await rm(workDir, { recursive: true, force: true }).catch(() => {});
+    activeUsers.delete(req.user.id);
   }
 });
 
@@ -181,6 +193,8 @@ app.get("/api/jobs/:id", requireUser, async (req, res) => {
 
 app.use((error, _req, res, _next) => {
   if (error?.type === "entity.too.large") return res.status(413).json({ error: "Request is too large. Use browser nesting for large imported libraries." });
+  if (error?.type === "entity.parse.failed") return res.status(400).json({ error: "Request body must contain valid JSON." });
+  if (error?.message === "Origin is not allowed by FRONTEND_ORIGINS.") return res.status(403).json({ error: "This frontend origin is not allowed." });
   return res.status(500).json({ error: "Unexpected backend error." });
 });
 
