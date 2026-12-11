@@ -3,9 +3,7 @@ FROM rust:1.98.1-bookworm AS engine
 RUN apt-get update && apt-get install -y --no-install-recommends git build-essential pkg-config ca-certificates && rm -rf /var/lib/apt/lists/*
 ARG NESTING_ENGINE_REPOSITORY=https://github.com/EyosiasTekalegn/NestingAi.git
 ARG NESTING_ENGINE_REF=main
-RUN git clone --filter=blob:none --sparse --depth 1 --branch "${NESTING_ENGINE_REF}" "${NESTING_ENGINE_REPOSITORY}" /opt/nesting-engine \
- && cd /opt/nesting-engine \
- && git sparse-checkout set Cargo.toml Cargo.lock rust-toolchain.toml crates .cargo
+RUN git clone --depth 1 --branch "${NESTING_ENGINE_REF}" "${NESTING_ENGINE_REPOSITORY}" /opt/nesting-engine
 WORKDIR /opt/nesting-engine
 RUN cargo build --release --locked -p nestbolt-cli
 RUN install -D target/release/nestbolt /out/nestbolt
