@@ -1,5 +1,6 @@
 import express from "express";
 import helmet from "helmet";
+import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { randomUUID } from "node:crypto";
 const app = express();
 const port = Number(process.env.PORT || 10000);
 const enginePath = process.env.NESTBOLT_BIN || "nestbolt";
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseAnonKey
@@ -18,6 +20,17 @@ const supabase = supabaseUrl && supabaseAnonKey
 
 app.disable("x-powered-by");
 app.use(helmet());
+app.use(cors({
+  origin(origin, callback) {
+    // Non-browser clients (health checks, CLI tools) may omit Origin.
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin is not allowed by FRONTEND_ORIGINS."));
+  },
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Authorization", "Content-Type"],
+  maxAge: 600
+}));
 app.use(express.json({ limit: "20mb" }));
 
 app.get("/health", (_req, res) => {
