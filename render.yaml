@@ -2,7 +2,7 @@ services:
   - type: web
     name: nesting-ai-backend
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /health
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -11,5 +11,3 @@ services:
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
-      - key: NESTING_ENGINE_REF
-        value: main
